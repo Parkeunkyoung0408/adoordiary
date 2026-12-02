@@ -13,6 +13,7 @@ import MixModalOverlay from "./MixModalOverlay";
 import MixPageIntro from "./MixPageIntro";
 import { getMixText } from "./mixStorage";
 import { useMixToast } from "./MixShell";
+import { trackEvent } from "@/lib/analytics";
 import {
   createObjectUrlFromDataUrl,
   isInAppBrowser,
@@ -22,9 +23,15 @@ import {
   tryShareImageFile,
 } from "./validation";
 
-const SERVER_UPLOAD_WEBP_QUALITY = 0.92;
+/**
+ * 방명록 업로드용 이미지. 원본(2160px PNG)은 3~15MB라 Vercel 요청 한도(4.5MB)를 넘기므로
+ * 1080px로 줄이고 WebP(미지원 브라우저·iOS Safari는 JPEG)로 보낸다. 최대 약 0.6MB.
+ */
+const SERVER_UPLOAD_MAX_WIDTH = 1080;
+const SERVER_UPLOAD_WEBP_QUALITY = 0.9;
+const SERVER_UPLOAD_JPEG_QUALITY = 0.88;
 
-async function getServerUploadDataUrl(dataUrl: string, quality = SERVER_UPLOAD_WEBP_QUALITY) {
+async function getServerUploadDataUrl(dataUrl: string) {
   const image = await new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new window.Image();
     img.onload = () => resolve(img);
@@ -32,19 +39,24 @@ async function getServerUploadDataUrl(dataUrl: string, quality = SERVER_UPLOAD_W
     img.src = dataUrl;
   });
 
+  const srcW = image.naturalWidth || image.width;
+  const srcH = image.naturalHeight || image.height;
+  const scale = Math.min(1, SERVER_UPLOAD_MAX_WIDTH / srcW);
+
   const canvas = document.createElement("canvas");
-  canvas.width = image.naturalWidth || image.width;
-  canvas.height = image.naturalHeight || image.height;
+  canvas.width = Math.round(srcW * scale);
+  canvas.height = Math.round(srcH * scale);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas not supported");
 
-  ctx.drawImage(image, 0, 0);
-  const webpDataUrl = canvas.toDataURL("image/webp", quality);
-  if (!webpDataUrl.startsWith("data:image/webp;base64,")) {
-    return dataUrl;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const webpDataUrl = canvas.toDataURL("image/webp", SERVER_UPLOAD_WEBP_QUALITY);
+  if (webpDataUrl.startsWith("data:image/webp;base64,")) {
+    return webpDataUrl;
   }
 
-  return webpDataUrl;
+  // Safari 등 WebP 인코딩 미지원 → PNG 대신 JPEG (PNG는 다시 수 MB가 됨)
+  return canvas.toDataURL("image/jpeg", SERVER_UPLOAD_JPEG_QUALITY);
 }
 
 export default function MixArtworkScreen() {
@@ -90,7 +102,9 @@ export default function MixArtworkScreen() {
       try {
         const dataUrl = await renderMixCard(artworkId, text);
         setPreviewUrl(dataUrl);
+        trackEvent("mix_create", { artwork_id: artworkId });
       } catch {
+        trackEvent("mix_create_fail", { artwork_id: artworkId });
         showToast("카드 합성에 실패했어요. 다시 시도해주세요.");
         setPreviewUrl(null);
         setIsMixing(false);
@@ -105,6 +119,7 @@ export default function MixArtworkScreen() {
   const handleArtworkPick = (id: number) => {
     if (!mixText) return;
     if (selectedId !== id) {
+      trackEvent("mix_artwork_pick", { artwork_id: id });
       setPreviewUrl(null);
       setIsMixing(false);
       setIsVideoDone(false);
@@ -172,7 +187,12 @@ export default function MixArtworkScreen() {
     filename: string,
     shareToast = "공유 메뉴에서 '이미지 저장'을 선택해 주세요"
   ) => {
+    const format = filename.includes("-instagram") ? "instagram" : "card";
+    const report = (result: "shared" | "downloaded" | "guide" | "cancelled" | "failed") =>
+      trackEvent("mix_save", { format, result });
+
     if (inApp) {
+      report("guide");
       openSaveGuide(dataUrl);
       return;
     }
@@ -180,27 +200,35 @@ export default function MixArtworkScreen() {
     if (isMobileDevice()) {
       const shareResult = await tryShareImageFile(dataUrl, filename);
       if (shareResult === "shared") {
+        report("shared");
         showToast(shareToast);
         return;
       }
-      if (shareResult === "cancelled") return;
+      if (shareResult === "cancelled") {
+        report("cancelled");
+        return;
+      }
 
       const downloaded = await tryBlobDownload(dataUrl, filename);
       if (downloaded) {
+        report("downloaded");
         showToast("이미지를 저장했어요!");
         return;
       }
 
+      report("guide");
       openSaveGuide(dataUrl);
       return;
     }
 
     const downloaded = await tryBlobDownload(dataUrl, filename);
     if (downloaded) {
+      report("downloaded");
       showToast("이미지를 저장했어요!");
       return;
     }
 
+    report("failed");
     showToast("저장에 실패했어요. 다시 시도해주세요.");
   };
 
@@ -226,6 +254,7 @@ export default function MixArtworkScreen() {
       const url = await renderMixCardForInstagramFromArtwork(previewUrl, config);
       setInstaPreviewUrl(url);
       setShowInstaModal(true);
+      trackEvent("mix_instagram_open", { artwork_id: selectedId });
     } catch {
       showToast("인스타용 이미지 만들기에 실패했어요.");
     } finally {
@@ -261,10 +290,17 @@ export default function MixArtworkScreen() {
           imageDataUrl: uploadImageUrl,
         }),
       });
+      if (res.status === 429) {
+        trackEvent("mix_guestbook_send_fail", { artwork_id: selectedId, reason: "rate_limited" });
+        showToast("방명록은 잠시 후에 다시 남길 수 있어요");
+        return;
+      }
       if (!res.ok) throw new Error("send failed");
+      trackEvent("mix_guestbook_send", { artwork_id: selectedId });
       showToast("갤러리에 전시했어요! 방명록에 남겼습니다");
       router.push("/mix/guestbook");
     } catch {
+      trackEvent("mix_guestbook_send_fail", { artwork_id: selectedId, reason: "error" });
       showToast("전송에 실패했어요. 잠시 후 다시 시도해주세요.");
     } finally {
       setIsSending(false);

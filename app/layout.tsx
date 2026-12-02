@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
+import VisitTracker from "./components/VisitTracker";
 
 export const metadata: Metadata = {
   title: "마음써방",
@@ -39,6 +40,7 @@ export default function RootLayout({
           <div className="flex-1 min-h-0 w-full flex flex-col overflow-hidden">{children}</div>
         </div>
         <Analytics />
+        <VisitTracker />
       </body>
     </html>
   );

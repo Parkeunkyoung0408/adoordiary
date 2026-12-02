@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Edit3, Trash2, Archive, Settings } from "lucide-react";
+import { Edit3, ListChecks, Archive, Settings } from "lucide-react";
 import { MaeumProvider, useMaeum } from "./maeum/MaeumContext";
 
 const NAV_ITEMS = [
   { href: "/edit", label: "기록", icon: Edit3 },
-  { href: "/bucket", label: "버킷", icon: Trash2 },
+  { href: "/bucket", label: "버킷", icon: ListChecks },
   { href: "/archive", label: "아카이브", icon: Archive },
   { href: "/setting", label: "설정", icon: Settings },
 ] as const;

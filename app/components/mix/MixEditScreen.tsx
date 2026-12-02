@@ -7,6 +7,7 @@ import MixEditHeroVideo from "./MixEditHeroVideo";
 import MixPageIntro from "./MixPageIntro";
 import { useRouletteWords } from "./useRouletteWords";
 import { saveMixText } from "./mixStorage";
+import { trackEvent } from "@/lib/analytics";
 import { isValidFourLetters, sanitizeFourLettersInput } from "./validation";
 
 export default function MixEditScreen() {
@@ -37,6 +38,7 @@ export default function MixEditScreen() {
   const spinRouletteAction = () => {
     if (isSpinning || rouletteLoading) return;
     setIsSpinning(true);
+    trackEvent("mix_roulette_spin");
     setTimeout(() => {
       spinRoulette();
       setIsDirectWrite(false);
@@ -48,15 +50,18 @@ export default function MixEditScreen() {
     const next = !isDirectWrite;
     setIsDirectWrite(next);
     if (next) {
+      trackEvent("mix_direct_write");
       setDirectLetters("");
     }
   };
 
   const goToArtwork = () => {
     if (!isValid) {
+      trackEvent("mix_invalid_text");
       setShowInvalidPopup(true);
       return;
     }
+    trackEvent("mix_text_submit", { mode: isDirectWrite ? "direct" : "roulette" });
     saveMixText(cleanText);
     router.push("/mix/artwork");
   };

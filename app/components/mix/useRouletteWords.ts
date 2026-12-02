@@ -7,7 +7,7 @@ import { shuffleArray } from "../../../lib/shuffleArray";
 
 const FALLBACK_WORDS = wordSets.map((set) => set.words.join(""));
 
-function pickRandomWord(words: string[], exclude?: string) {
+export function pickRandomWord(words: string[], exclude?: string) {
   if (words.length === 0) return FALLBACK_WORDS[0];
   if (words.length === 1) return words[0];
 

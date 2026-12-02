@@ -16,6 +16,9 @@ import {
   orderUnitsFromProgress,
   OrderProgress,
 } from "./types";
+import { trackEvent } from "@/lib/analytics";
+import { pickRandomWord, useRouletteWords } from "../mix/useRouletteWords";
+import { splitFourWord } from "@/lib/roulette/splitWord";
 
 function useMaeumState() {
   // Date States
@@ -25,7 +28,10 @@ function useMaeumState() {
 
   // Diary States (synced per date)
   const [mood, setMood] = useState<Mood>(null);
-  const [currentWordSetIndex, setCurrentWordSetIndex] = useState(0);
+  // 마지막으로 룰렛에서 나온 단어 (직접 쓰기 → 룰렛 모드 복귀 시 사용)
+  const [lastRouletteWords, setLastRouletteWords] = useState<string[]>(wordSets[0].words);
+  // Mix와 같은 376개 단어 풀 (/api/roulette-words, 실패 시 기본 단어)
+  const { words: roulettePool } = useRouletteWords();
   const [fourWords, setFourWords] = useState<string[]>(wordSets[0].words);
   const [heartText, setHeartText] = useState("");
   const [releaseText, setReleaseText] = useState("");
@@ -113,8 +119,9 @@ function useMaeumState() {
     const savedBucket = localStorage.getItem("maeum_bucket");
     if (savedBucket) {
       try {
-        const parsed = JSON.parse(savedBucket) as any[];
-        const migrated: BucketItem[] = parsed.map((it) => {
+        // 예전 버전에 저장된 항목은 일부 필드가 없을 수 있음
+        const parsed = JSON.parse(savedBucket) as Partial<BucketItem>[];
+        const migrated: BucketItem[] = parsed.map((it, index) => {
           const type: BucketType = it.type || "habit";
           const target = bucketTypeMeta[type] ? (it.units?.length || 7) : 7;
           const units: boolean[] = Array.isArray(it.units) ? it.units : Array(target).fill(false);
@@ -139,8 +146,8 @@ function useMaeumState() {
               : undefined;
           const syncedUnits = type === "order" && orderProgress ? orderUnitsFromProgress(orderProgress) : units;
           return {
-            id: it.id,
-            text: it.text,
+            id: it.id ?? `legacy-${it.createdAt ?? 0}-${index}`,
+            text: it.text ?? "",
             type,
             units: syncedUnits,
             labels,
@@ -242,9 +249,9 @@ function useMaeumState() {
     setIsSpinning(true);
 
     setTimeout(() => {
-      const nextIndex = (currentWordSetIndex + 1) % wordSets.length;
-      setCurrentWordSetIndex(nextIndex);
-      const newWords = wordSets[nextIndex].words;
+      const nextWord = pickRandomWord(roulettePool, fourWords.join(""));
+      const newWords = splitFourWord(nextWord);
+      setLastRouletteWords(newWords);
       setFourWords(newWords);
       setIsDirectWrite(false);
       setIsSpinning(false);
@@ -260,7 +267,7 @@ function useMaeumState() {
       setCustomWords(["", "", "", ""]);
       saveCurrentEntry({ isDirectWrite: true, fourWords: ["", "", "", ""] });
     } else {
-      const words = wordSets[currentWordSetIndex].words;
+      const words = lastRouletteWords;
       setFourWords(words);
       saveCurrentEntry({ isDirectWrite: false, fourWords: words });
     }
@@ -287,6 +294,7 @@ function useMaeumState() {
       setIsReleasing(false);
       setParticles([]);
       saveCurrentEntry({ releaseText: "", released: true });
+      trackEvent("diary_release");
       triggerToast("마음이 한결 털어지셨기를 바랍니다. 🕊️");
     }, 1200);
   };
@@ -314,12 +322,14 @@ function useMaeumState() {
     if (!newBucketText.trim()) return;
     const item = createBucketItem(newBucketText.trim(), "habit", 7);
     persistBucket([item, ...bucketItems]);
+    trackEvent("bucket_add", { type: "habit" });
     setNewBucketText("");
     triggerToast("마음 습관이 추가되었습니다 ✨");
   };
 
   const addBucketItem = (item: BucketItem) => {
     persistBucket([item, ...bucketItems]);
+    trackEvent("bucket_add", { type: item.type });
     const meta = bucketTypeMeta[item.type];
     triggerToast(`${meta.label} 습관을 담았어요`);
   };
@@ -354,6 +364,7 @@ function useMaeumState() {
 
   const handleBucketCompletion = (id: string, justCompleted: boolean) => {
     if (!justCompleted) return;
+    trackEvent("bucket_complete");
     triggerToast("가득 채웠어요! 아카이브에 보관할게요 🕊️");
     setTimeout(() => {
       setBucketItems((prev) => {
@@ -457,7 +468,9 @@ function useMaeumState() {
   // Reset all app data
   const handleResetData = () => {
     if (confirm("정말로 모든 마음일기와 버킷리스트 데이터를 초기화하시겠습니까?\n이 작업은 되돌릴 수 없습니다.")) {
-      localStorage.clear();
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith("maeum_"))
+        .forEach((key) => localStorage.removeItem(key));
       setMood(null);
       setFourWords(wordSets[0].words);
       setHeartText("");
