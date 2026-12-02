@@ -16,9 +16,12 @@ type EventMap = {
   mix_artwork_pick: { artwork_id: number };
   mix_create: { artwork_id: number };
   mix_create_fail: { artwork_id: number };
-  mix_save: { format: "card" | "instagram"; result: "shared" | "downloaded" | "guide" | "cancelled" | "failed" };
+  mix_save: { format: "card" | "instagram"; result: "native" | "shared" | "downloaded" | "guide" | "cancelled" | "failed" };
   mix_instagram_open: { artwork_id: number };
   mix_guestbook_send: { artwork_id: number };
+  /** 앱 공유 버튼: 누름 / 공유 시트 열림 여부 */
+  app_share_click: undefined;
+  app_share: { result: "opened" | "failed" };
   mix_guestbook_send_fail: { artwork_id: number; reason: "rate_limited" | "error" };
 
   diary_release: undefined;

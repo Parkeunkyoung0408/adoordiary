@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { platform } from "@platform";
 
 const TOAST_DURATION_MS = 3000;
 
@@ -46,6 +47,13 @@ export default function MixShell({ children }: { children: React.ReactNode }) {
             aria-label="나만의 네 글자 아트웍"
             className="flex items-center gap-1.5 group touch-manipulation [-webkit-tap-highlight-color:transparent]"
           >
+            {platform.name === "toss" ? (
+              <span className="flex items-baseline gap-2">
+                <span className="text-[26px] font-black tracking-tight text-[#175138] leading-none">마음써방</span>
+                <span className="text-[13px] font-medium text-[#175138] leading-none">MAEUMSSIBANG</span>
+              </span>
+            ) : (
+            <>
             <svg viewBox="0 0 478.89 112.08" fill="#175138" role="img" aria-label="마음써방" className="h-[26px] w-auto shrink-0">
               <path d="M67.59,2.35H22.89s-14.9,0-14.9,0c-2.52,0-5.49-.07-7.97.03v102.78s67.61,0,67.61,0V37.25c-.01-11.48.18-23.5-.03-34.9ZM26.39,84.89V22.61s15,0,15,0v62.28s-15,0-15,0Z" />
               <path d="M124.52,69.06c-.07,14.13-.18,28.91.03,43.02h99.17s.26-.17.26-.17c.18-14.07.05-28.76,0-42.86h-99.47ZM197.99,94.33c-5.31.09-10.82.01-16.14.01h-31.16c0-2.75,0-5.49.03-8.23h47.31c-.07,2.68-.02,5.53-.03,8.22Z" />
@@ -64,6 +72,8 @@ export default function MixShell({ children }: { children: React.ReactNode }) {
               alt="약사 팍맹수"
               className="h-[44.2px] -ml-[5px] w-auto object-contain object-center mix-blend-multiply select-none shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:rotate-6 group-active:scale-110 group-active:rotate-6"
             />
+            </>
+            )}
           </Link>
         </div>
 

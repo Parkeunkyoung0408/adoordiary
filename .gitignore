@@ -1,4 +1,4 @@
-/node_modules
+node_modules/
 /.next
 /out
 /build
@@ -16,3 +16,8 @@ next-env.d.ts
 /.data/
 /public/uploads/
 .vercel
+
+# toss mini-app build output
+/toss/dist/
+/toss/public/
+*.ait

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import MixShell from "../components/mix/MixShell";
 
-const RIA_SANS_WOFF2 =
-  "https://cdn.jsdelivr.net/gh/projectnoonnu/2410-1@1.0/RiaSans-ExtraBold.woff2";
+const RIA_SANS_WOFF2 = "/assets/fonts/RiaSans-ExtraBold.woff2";
 
 export const metadata: Metadata = {
   title: "나만의 네 글자 아트웍 | adoor gyumdang",

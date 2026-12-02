@@ -9,11 +9,11 @@ import {
   TextAlign,
   TextSlot,
 } from "./artworkConfig";
+import { platform } from "@platform";
 
 const MIX_ARTWORK_FONT_FAMILY = "Ria, sans-serif";
 const MIX_ARTWORK_FONT_WEIGHT = "normal";
-const MIX_ARTWORK_FONT_URL =
-  "https://cdn.jsdelivr.net/gh/projectnoonnu/2410-1@1.0/RiaSans-ExtraBold.woff2";
+const MIX_ARTWORK_FONT_URL = platform.artworkFontUrl;
 
 let mixArtworkFontReady: Promise<void> | null = null;
 

@@ -14,6 +14,7 @@ import MixPageIntro from "./MixPageIntro";
 import { getMixText } from "./mixStorage";
 import { useMixToast } from "./MixShell";
 import { trackEvent } from "@/lib/analytics";
+import { platform } from "@platform";
 import {
   createObjectUrlFromDataUrl,
   isInAppBrowser,
@@ -188,8 +189,21 @@ export default function MixArtworkScreen() {
     shareToast = "공유 메뉴에서 '이미지 저장'을 선택해 주세요"
   ) => {
     const format = filename.includes("-instagram") ? "instagram" : "card";
-    const report = (result: "shared" | "downloaded" | "guide" | "cancelled" | "failed") =>
+    const report = (result: "native" | "shared" | "downloaded" | "guide" | "cancelled" | "failed") =>
       trackEvent("mix_save", { format, result });
+
+    // 토스 미니앱 등: 플랫폼 고유 저장(사진첩)을 먼저 시도
+    try {
+      if (await platform.saveImage(dataUrl, filename)) {
+        report("native");
+        showToast("이미지를 저장했어요!");
+        return;
+      }
+    } catch {
+      report("failed");
+      showToast("저장하지 못했어요. 권한을 확인하고 다시 시도해 주세요.");
+      return;
+    }
 
     if (inApp) {
       report("guide");
@@ -276,6 +290,22 @@ export default function MixArtworkScreen() {
     );
   };
 
+  const [isSharingApp, setIsSharingApp] = useState(false);
+  const canShareApp = useMemo(() => platform.canShareApp(), []);
+
+  const handleShareApp = async () => {
+    if (isSharingApp) return;
+    setIsSharingApp(true);
+    trackEvent("app_share_click");
+    try {
+      const opened = await platform.shareApp();
+      trackEvent("app_share", { result: opened ? "opened" : "failed" });
+      if (!opened) showToast("공유하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    } finally {
+      setIsSharingApp(false);
+    }
+  };
+
   const handleSend = async () => {
     if (!previewUrl || selectedId === null || !mixText) return;
     setIsSending(true);
@@ -354,7 +384,7 @@ export default function MixArtworkScreen() {
               </div>
 
               <div className="space-y-2 shrink-0">
-                <div className="grid grid-cols-2 gap-2">
+                <div className={platform.features.guestbook ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}>
                   <button
                     type="button"
                     onClick={handleDownload}
@@ -363,6 +393,7 @@ export default function MixArtworkScreen() {
                     <Download className="w-4 h-4" />
                     저장하기
                   </button>
+                  {platform.features.guestbook && (
                   <button
                     type="button"
                     onClick={handleSend}
@@ -373,6 +404,7 @@ export default function MixArtworkScreen() {
                     <Send className="w-4 h-4" />
                     {isSending ? "전송 중..." : "갤러리에 전시"}
                   </button>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -384,6 +416,7 @@ export default function MixArtworkScreen() {
                   <Instagram className="w-4 h-4" />
                   {isGeneratingInsta ? "만드는 중..." : "인스타 올리기"}
                 </button>
+                {platform.features.guestbook && (
                 <Link
                   href="/mix/guestbook"
                   className="w-full h-11 rounded-[30px] bg-white border-2 border-[var(--border-color)] text-[#175138] font-bold text-[13px] flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform"
@@ -392,6 +425,19 @@ export default function MixArtworkScreen() {
                   <BookOpen className="w-4 h-4" />
                   갤러리 보러 가기
                 </Link>
+                )}
+                {canShareApp && (
+                  <button
+                    type="button"
+                    onClick={() => void handleShareApp()}
+                    disabled={isSharingApp}
+                    className="w-full h-11 rounded-[30px] bg-white border-2 border-[#175138] text-[#175138] font-bold text-[13px] flex items-center justify-center gap-1.5 active:scale-[0.98] transition-transform touch-manipulation disabled:opacity-40"
+                    style={{ color: "#175138" }}
+                  >
+                    <Share2 className="w-4 h-4" />
+                    친구에게 마음써방 알려주기
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={handleBackToSelect}

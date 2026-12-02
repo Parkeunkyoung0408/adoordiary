@@ -3,9 +3,25 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import VisitTracker from "./components/VisitTracker";
 
+const SITE_URL = "https://adoordiary.vercel.app";
+const OG_IMAGE = "/og/maeumssibang.png"; // 토스 공유 링크(toss/src/share-config.ts)와 같은 이미지
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "마음써방",
   description: "지금 너의 기분을 네 글자로 기록하는 마음 다이어리",
+  openGraph: {
+    type: "website",
+    locale: "ko_KR",
+    siteName: "마음써방",
+    title: "마음써방",
+    description: "지금 내 마음을 네 글자로 써서 나만의 아트웍 카드로 만들어요",
+    images: [{ url: OG_IMAGE, width: 1200, height: 600, alt: "마음써방 — 약사 팍맹수" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: [OG_IMAGE],
+  },
 };
 
 export const viewport: Viewport = {

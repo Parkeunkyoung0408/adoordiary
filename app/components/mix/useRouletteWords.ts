@@ -4,8 +4,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { wordSets } from "../maeum/types";
 import { splitFourWord } from "../../../lib/roulette/splitWord";
 import { shuffleArray } from "../../../lib/shuffleArray";
+import staticWords from "@/data/roulette-words.json";
+import { platform } from "@platform";
 
 const FALLBACK_WORDS = wordSets.map((set) => set.words.join(""));
+/** 번들에 포함된 376개 단어 (API를 못 쓰거나 실패했을 때) */
+const STATIC_WORDS = (staticWords as string[]).map((w) => w.trim()).filter(Boolean);
 
 export function pickRandomWord(words: string[], exclude?: string) {
   if (words.length === 0) return FALLBACK_WORDS[0];
@@ -37,6 +41,16 @@ export function useRouletteWords() {
       setLoading(true);
       setError(null);
 
+      if (!platform.features.wordsApi) {
+        const bundled = shuffleArray(STATIC_WORDS.length > 0 ? STATIC_WORDS : FALLBACK_WORDS);
+        wordsRef.current = bundled;
+        setWords(bundled);
+        setSource("static");
+        setCurrentWord(bundled[0] ?? FALLBACK_WORDS[0]);
+        setLoading(false);
+        return;
+      }
+
       try {
         const response = await fetch("/api/roulette-words", { cache: "no-store" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -59,7 +73,7 @@ export function useRouletteWords() {
         setCurrentWord(nextWords[0] ?? FALLBACK_WORDS[0]);
       } catch (fetchError) {
         if (cancelled) return;
-        const fallback = shuffleArray(FALLBACK_WORDS);
+        const fallback = shuffleArray(STATIC_WORDS.length > 0 ? STATIC_WORDS : FALLBACK_WORDS);
         wordsRef.current = fallback;
         setWords(fallback);
         setSource("fallback");

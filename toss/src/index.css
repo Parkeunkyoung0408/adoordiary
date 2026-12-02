@@ -1,0 +1,5 @@
+@import "../../app/globals.css";
+
+/* 공유 Mix 코드와 이 폴더의 클래스를 Tailwind가 스캔하도록 */
+@source "../../app/components/mix";
+@source "./";
