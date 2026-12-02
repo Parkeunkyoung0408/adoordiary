@@ -11,11 +11,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Deploy via Vercel Deploy Hook
-        if: ${{ vars.VERCEL_DEPLOY_HOOK != '' }}
-        run: curl -fsS -X POST "${{ vars.VERCEL_DEPLOY_HOOK }}"
-
-      - name: Deploy hook not configured
-        if: ${{ vars.VERCEL_DEPLOY_HOOK == '' }}
+        env:
+          # Repository secret (Settings → Secrets and variables → Actions → Secrets).
+          # Secrets are masked in the public Actions log; plain variables are not.
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
         run: |
-          echo "VERCEL_DEPLOY_HOOK repository variable is not set."
-          echo "Create a Deploy Hook in Vercel (Settings → Git → Deploy Hooks) and add the URL as a GitHub Actions variable named VERCEL_DEPLOY_HOOK."
+          if [ -z "$VERCEL_DEPLOY_HOOK" ]; then
+            echo "VERCEL_DEPLOY_HOOK secret is not set."
+            echo "Create a Deploy Hook in Vercel (Settings → Git → Deploy Hooks) and add it as a GitHub Actions secret named VERCEL_DEPLOY_HOOK."
+            exit 0
+          fi
+          curl -fsS -X POST "$VERCEL_DEPLOY_HOOK" > /dev/null
