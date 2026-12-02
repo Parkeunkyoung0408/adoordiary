@@ -1,11 +1,11 @@
-# Vercel에 Supabase 환경 변수 등록
-#
-# 사용법 (.env.local 에 키를 넣은 뒤):
-#   node scripts/push-supabase-env-to-vercel.mjs
-#
-# 또는 직접:
-#   vercel env add NEXT_PUBLIC_SUPABASE_URL production
-#   vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
+// Vercel에 Supabase 환경 변수 등록
+//
+// 사용법 (.env.local 에 키를 넣은 뒤):
+//   node scripts/push-supabase-env-to-vercel.mjs
+//
+// 또는 직접:
+//   vercel env add NEXT_PUBLIC_SUPABASE_URL production
+//   vercel env add NEXT_PUBLIC_SUPABASE_ANON_KEY production
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";

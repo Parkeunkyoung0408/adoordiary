@@ -14,7 +14,9 @@ export default function MixLoadingVideo({ onEnded }: MixLoadingVideoProps) {
   const onEndedRef = useRef(onEnded);
   const endedRef = useRef(false);
 
-  onEndedRef.current = onEnded;
+  useEffect(() => {
+    onEndedRef.current = onEnded;
+  }, [onEnded]);
 
   const finish = () => {
     if (endedRef.current) return;
